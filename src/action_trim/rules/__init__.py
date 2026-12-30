@@ -21,6 +21,7 @@ from action_trim.rules.at009_npm_ci import NpmInstallInCiRule
 from action_trim.rules.at010_artifact_retention import MissingArtifactRetentionRule
 from action_trim.rules.at011_outdated_action import OutdatedActionMajorRule
 from action_trim.rules.at012_docker_cache import DockerMissingGhaCacheRule
+from action_trim.rules.at018_cache_restore_keys import MissingCacheRestoreKeysRule
 from action_trim.rules.base import Rule
 
 ALL_RULES: List[Rule] = [
@@ -37,6 +38,7 @@ ALL_RULES: List[Rule] = [
     OutdatedActionMajorRule(),
     DockerMissingGhaCacheRule(),
     *CLAUDE_RULES,
+    MissingCacheRestoreKeysRule(),
 ]
 
 

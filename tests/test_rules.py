@@ -186,7 +186,7 @@ jobs:
         self.assertEqual(triggered, {"AT009", "AT010", "AT011", "AT012"})
 
     def test_twelve_rules_marked_fixable_in_registry(self) -> None:
-        self.assertEqual(len(ALL_RULES), 16)
+        self.assertEqual(len(ALL_RULES), 17)
         fixable_ids = sorted(rule.meta.rule_id for rule in ALL_RULES if rule.meta.fixable)
         self.assertEqual(
             fixable_ids,
@@ -250,6 +250,45 @@ jobs:
       - uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29
 """
         self.assertEqual(_run_rules(wf), set())
+
+
+class CacheRestoreKeysTests(unittest.TestCase):
+    def _find(self, action="actions/cache@v4", key="${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}",
+              extra="", event="pull_request", job="test", filename="ci.yml"):
+        wf = f"""name: CI
+on: {event}
+jobs:
+  {job}:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: {action}
+        with:
+          path: ~/.cache/pip
+          key: {key}
+{extra}"""
+        return "AT018" in _run_rules(wf, filename)
+
+    def test_hash_key_without_fallback(self):
+        self.assertTrue(self._find())
+        self.assertTrue(self._find(action="actions/cache@v4.2.0", event="push"))
+
+    def test_literal_key_and_existing_fallback(self):
+        self.assertFalse(self._find(key="fixed-cache"))
+        self.assertFalse(self._find(extra="          restore-keys: |\n            linux-pip-"))
+        self.assertTrue(self._find(extra="          restore-keys: ''"))
+
+    def test_exclude_deliberate_exact_only_or_lookup_only(self):
+        self.assertFalse(self._find(extra="          fail-on-cache-miss: true"))
+        self.assertFalse(self._find(extra="          lookup-only: true"))
+        self.assertFalse(self._find(extra="          lookup-only: ${{ inputs.lookup }}"))
+        self.assertTrue(self._find(extra="          fail-on-cache-miss: false"))
+
+    def test_exclude_deploy_reusable_and_other_actions(self):
+        self.assertFalse(self._find(job="deploy-production"))
+        self.assertFalse(self._find(filename="release.yml"))
+        self.assertFalse(self._find(event="workflow_call"))
+        self.assertFalse(self._find(action="actions/cache/save@v4"))
+        self.assertFalse(self._find(action="actions/cache@v3"))
 
 
 if __name__ == "__main__":
